@@ -1,0 +1,12 @@
+name = "suitcube-o2o-proxy"
+main = "suitcube-o2o-proxy.js"
+compatibility_date = "2026-10-01"
+
+[vars]
+SF_TOKEN_URL = "https://d6f000002yqrnuao--uat.sandbox.my.salesforce.com/services/oauth2/token"
+ALLOWED_ORIGINS = "https://bd-ctrl.github.io"
+
+# Secrets are never stored here. Set them with:
+#   npx wrangler secret put SF_CLIENT_ID
+#   npx wrangler secret put SF_CLIENT_SECRET
+#   npx wrangler secret put GEMINI_KEY

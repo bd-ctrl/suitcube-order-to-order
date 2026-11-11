@@ -1223,6 +1223,7 @@ input,textarea,select,button,option{
 .draft-del-btn{border:none;background:transparent;color:#ccc;font-size:18px;cursor:pointer;padding:0 4px;line-height:1;}
 .draft-del-btn:hover{color:#e44;}
 </style>
+<link rel="stylesheet" href="redesign.css">
 </head>
 <body>
 
@@ -2916,9 +2917,18 @@ function showShirtTypeSub(show){
   document.getElementById('shirtNormalSub').classList.toggle('show', show);
 }
 
-// ── GEMINI CONFIG ──
-const GEMINI_KEY = 'AIzaSyD_wTTftZXxF2VqYMZT1JWDHxm7An8AUU8';
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_KEY}`;
+// ── SERVER PROXY (holds Salesforce + Gemini credentials; see worker/README.md) ──
+const PROXY_URL = 'https://suitcube-o2o-proxy.ba-bd5.workers.dev';
+async function proxyPost(path, body){
+  const resp = await fetch(PROXY_URL + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || data.error) throw new Error(data.error || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้');
+  return data;
+}
 
 // ── VOICE RECORDING ──
 let mediaRecorder=null, audioChunks=[], isRec=false, cachedStream=null;
@@ -3013,23 +3023,10 @@ async function sendToGemini(base64Audio, mimeType='audio/webm'){
     document.getElementById('vstatus').textContent='กรุณาเลือกประเภทการสั่งตัดก่อน';
     return;
   }
-  const fields=(MFIELDS[S.gtype]||[]).map(f=>f.l).join(', ');
-  const prompt=`You are a strict measurement transcription assistant for a Thai tailor shop.
-RULES: 1.Transcribe ONLY numbers explicitly spoken. 2.NEVER guess. 3.null if unclear. 4.No back-calculation.
-Fields: ${fields}
-Return ONLY a JSON object using exact Thai field names. No explanation.`;
+  const fields=(MFIELDS[S.gtype]||[]).map(f=>f.l);
   try{
-    const res=await fetch(GEMINI_URL,{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({contents:[{parts:[
-        {inline_data:{mime_type:mimeType,data:base64Audio}},
-        {text:prompt}
-      ]}]})
-    });
-    const data=await res.json();
-    if(data.error) throw new Error(data.error.message);
-    const text=data.candidates?.[0]?.content?.parts?.[0]?.text||'{}';
+    const data=await proxyPost('/transcribe',{audio:base64Audio,mimeType,fields});
+    const text=data.text||'{}';
     const filled=parseSpeech(text);
     document.getElementById('vstatus').textContent=filled>0?`✔ บันทึก ${filled} ค่าเรียบร้อย`:'ไม่พบตัวเลขการวัด';
     setTimeout(()=>{document.getElementById('vstatus').textContent='';},4000);
@@ -3302,44 +3299,7 @@ function doSubmit(){
 
 
 // ── SALESFORCE INTEGRATION ──
-const SF_CONFIG = {
-  clientId:     '3MVG9RGDcVlytYtfAfj9bAyYRiuis4VsoCeNH1gN2CP6tUUtf7wL.7MIK7NvJXglRTD6H9oTw0ikA5lRBMp4M',
-  clientSecret: '27EAC337F3F4B1225B4B11A87502688AA194739B51C691580735E05BD55297F3',
-  tokenUrl:     'https://d6f000002yqrnuao--uat.sandbox.my.salesforce.com/services/oauth2/token',
-  apiVersion:   'v59.0'
-};
-
-let _sfToken = '', _sfInstance = '';
-
-async function sfEnsureToken() {
-  if (_sfToken) return;
-  const params = new URLSearchParams({
-    grant_type:    'client_credentials',
-    client_id:     SF_CONFIG.clientId,
-    client_secret: SF_CONFIG.clientSecret
-  });
-  const resp = await fetch(SF_CONFIG.tokenUrl, {
-    method:  'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body:    params.toString()
-  });
-  const data = await resp.json();
-  if (!resp.ok || data.error) throw new Error(data.error_description || data.error || 'SF Auth failed');
-  _sfToken    = data.access_token;
-  _sfInstance = data.instance_url;
-}
-
-async function sfQuery(soql) {
-  await sfEnsureToken();
-  const url  = _sfInstance + '/services/data/' + SF_CONFIG.apiVersion + '/query/?q=' + encodeURIComponent(soql);
-  const resp = await fetch(url, {
-    headers: { 'Authorization': 'Bearer ' + _sfToken, 'Accept': 'application/json' }
-  });
-  if (resp.status === 401) { _sfToken = ''; throw new Error('SESSION_EXPIRED'); }
-  const data = await resp.json();
-  if (!resp.ok) throw new Error((data[0] || {}).message || 'Query failed');
-  return data;
-}
+// Lookups go through the proxy (PROXY_URL); no credentials in this page.
 
 // ── STAFF AUTOCOMPLETE (Salesforce via Worker) ──
 // GET https://suitcube-sf-lookup.ba-bd5.workers.dev/lookup-employees?name=xxx
@@ -3441,19 +3401,12 @@ async function searchCustomer() {
 
   setSfMsg('🔍 กำลังค้นหา...', '');
 
-  const fmt  = fmtPhone10(norm);
-  const phoneFilter = `MobilePhone='${norm}' OR MobilePhone='${fmt}' OR Phone='${norm}' OR Phone='${fmt}'`;
 
   try {
-    // ── Query Contact ──
-    const cResult = await sfQuery(
-      `SELECT Id, Name, Field1__c
-       FROM Contact
-       WHERE ${phoneFilter}
-       ORDER BY LastModifiedDate DESC LIMIT 1`
-    );
+    // ── Query Contact + Order History ──
+    const lookup = await proxyPost('/customer', { phone: norm });
 
-    if (cResult.totalSize === 0) {
+    if (!lookup.contact) {
       // ไม่พบ → ล้างเฉพาะ Customer Info (ชื่อ/เพศ) และ OrderHistory
       // ส่วนสูง/น้ำหนัก ไม่แตะ เพราะไม่ได้ดึงจาก Salesforce (ฟิลด์นี้ยังไม่มีใน Sandbox)
       setVal('f_name',''); setVal('f_gender','');
@@ -3463,21 +3416,14 @@ async function searchCustomer() {
       return;
     }
 
-    const c = cResult.records[0];
+    const c = lookup.contact;
     setVal('f_name',   c.Name || '');
     setVal('f_gender', c.Field1__c || '');
     // ส่วนสูง/น้ำหนัก: ฟิลด์นี้ยังไม่มีใน Sandbox (มีแค่ใน Production) — เว้นไว้ให้กรอกเอง
 
     // ── Query Order History (Suitcube_Order__c, all orders + nested products) ──
     try {
-      const oResult = await sfQuery(
-        `SELECT Id, Name, Purchase_Date__c, CreatedDate,
-                (SELECT Id, Name, Suitcube_Product_Name__r.Name, Size1__c, Size2__c, Size__c, Sizeshirt__c FROM Suitcube_Product__r ORDER BY CreatedDate ASC)
-         FROM Suitcube_Order__c
-         WHERE Contact__c = '${c.Id}'
-         ORDER BY Purchase_Date__c DESC NULLS LAST, CreatedDate DESC`
-      );
-      const orders = (oResult.records || []).map(o => ({
+      const orders = (lookup.orders || []).map(o => ({
         id: o.Id,
         name: o.Name || '',
         purchaseDate: o.Purchase_Date__c ? o.Purchase_Date__c.substring(0,10) : (o.CreatedDate ? o.CreatedDate.substring(0,10) : ''),
@@ -3505,7 +3451,6 @@ async function searchCustomer() {
     setSfMsg('พบลูกค้า: ' + c.Name, 'found');
 
   } catch (err) {
-    if (err.message === 'SESSION_EXPIRED') { _sfToken = ''; return searchCustomer(); }
     setSfMsg('❌ ' + (err.message || 'เกิดข้อผิดพลาด'), 'error');
     // ── DO NOT touch Membership ──
   }
@@ -4354,5 +4299,7 @@ function initFabricAC(inputId) {
 }
 
 </script>
+<script src="photo360.js"></script>
+<script src="redesign.js"></script>
 </body>
 </html>

@@ -1,0 +1,137 @@
+{
+ "db_suit": {
+  "type": "suit",
+  "views": {
+   "front": {
+    "img": "presets/photo/db_suit_front.jpg",
+    "mask": "presets/photo/db_suit_front_mask.png",
+    "labels": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "back": {
+    "img": "presets/photo/db_suit_back.jpg",
+    "mask": "presets/photo/db_suit_back_mask.png",
+    "labels": [
+     1,
+     3,
+     6
+    ]
+   }
+  }
+ },
+ "sb_suit": {
+  "type": "suit",
+  "views": {
+   "front": {
+    "img": "presets/photo/sb_suit_front.jpg",
+    "mask": "presets/photo/sb_suit_front_mask.png",
+    "labels": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "back": {
+    "img": "presets/photo/sb_suit_back.jpg",
+    "mask": "presets/photo/sb_suit_back_mask.png",
+    "labels": [
+     1,
+     3,
+     6
+    ]
+   }
+  }
+ },
+ "grey_sb_women": {
+  "type": "suit",
+  "views": {
+   "front": {
+    "img": "presets/photo/grey_sb_women_front.jpg",
+    "mask": "presets/photo/grey_sb_women_front_mask.png",
+    "labels": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   }
+  }
+ },
+ "beige_db_women": {
+  "type": "suit",
+  "views": {
+   "front": {
+    "img": "presets/photo/beige_db_women_front.jpg",
+    "mask": "presets/photo/beige_db_women_front_mask.png",
+    "labels": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   }
+  }
+ },
+ "pink_db_women": {
+  "type": "suit",
+  "views": {
+   "front": {
+    "img": "presets/photo/pink_db_women_front.jpg",
+    "mask": "presets/photo/pink_db_women_front_mask.png",
+    "labels": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   }
+  }
+ },
+ "sb_vest_notch": {
+  "type": "vest",
+  "views": {
+   "front": {
+    "img": "presets/photo/sb_vest_notch_front.jpg",
+    "mask": "presets/photo/sb_vest_notch_front_mask.png",
+    "labels": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   }
+  }
+ },
+ "db_vest_peak": {
+  "type": "vest",
+  "views": {
+   "front": {
+    "img": "presets/photo/db_vest_peak_front.jpg",
+    "mask": "presets/photo/db_vest_peak_front_mask.png",
+    "labels": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   }
+  }
+ }
+}
