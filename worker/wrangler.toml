@@ -9,4 +9,3 @@ ALLOWED_ORIGINS = "https://bd-ctrl.github.io"
 # Secrets are never stored here. Set them with:
 #   npx wrangler secret put SF_CLIENT_ID
 #   npx wrangler secret put SF_CLIENT_SECRET
-#   npx wrangler secret put GEMINI_KEY

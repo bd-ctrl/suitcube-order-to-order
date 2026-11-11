@@ -1353,14 +1353,6 @@ input,textarea,select,button,option{
     <div class="card-hd" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
       <span id="measTitle" class="th-reg">Body Measurement</span>
       <div class="voice-row" style="margin:0">
-        <button class="vbtn rec-start" id="recBtn" onclick="toggleRec()">
-          <svg width="14" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0014 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="19" x2="12" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="8" y1="22" x2="16" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <span id="recTxt">เริ่มอัดเสียง</span>
-        </button>
-        <label class="vbtn upload">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          อัปโหลดไฟล์เสียง<input type="file" id="audioFileInput" accept="audio/*" style="display:none">
-        </label>
         <button class="vbtn clear-btn icon-only" onclick="clearMeasurements()" title="ล้างข้อมูล">
           <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
         </button>
@@ -3053,7 +3045,7 @@ function parseSpeech(jsonText){
   }catch(e){return 0;}
 }
 
-document.getElementById('audioFileInput').onchange=async function(){
+(document.getElementById('audioFileInput')||{}).onchange=async function(){
   const file=this.files[0]; if(!file) return;
   document.getElementById('vstatus').textContent='Processing...';
   const base64=await blobToBase64(file);
