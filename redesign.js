@@ -412,7 +412,47 @@
       img.dataset.koFrom=KO[src].url; img.src=KO[src].url;
     }catch(e){ delete KO[src]; img.dataset.koFrom=src; }
   }
+  /* ── Option photos follow the chosen preset's fabric colour ──
+     The photos are a navy suit; for another preset each one is re-dyed in the browser: the garment keeps
+     the photo's own light and shade, only the colour changes (same idea as the main viewer). */
+  var PRESET_HEX={sb_suit:'#212123',grey_sb_women:'#b2aeaa',beige_db_women:'#cda995',pink_db_women:'#f8bddb',
+                  sb_vest_notch:'#69625c',db_vest_peak:'#8a8a8a'};   // db_suit is navy already: original photos
+  var TINT={};
+  function tintSrc(base,hex,cb){
+    var key=base+hex; if(TINT[key]){ if(TINT[key]!=='busy') cb(TINT[key]); return; }
+    TINT[key]='busy';
+    var im=new Image(); im.onload=function(){
+      try{
+        var w=im.naturalWidth,h=im.naturalHeight,c=document.createElement('canvas'); c.width=w; c.height=h;
+        var x=c.getContext('2d'); x.drawImage(im,0,0); var d=x.getImageData(0,0,w,h), p=d.data, bg=new Uint8Array(w*h), st=[], i, k;
+        var pale=function(k){ var j=k*4; return Math.min(p[j],p[j+1],p[j+2])>212; };
+        for(i=0;i<w;i++){ st.push(i,(h-1)*w+i); } for(i=0;i<h;i++){ st.push(i*w,i*w+w-1); }
+        while(st.length){ k=st.pop(); if(bg[k]||!pale(k)) continue; bg[k]=1; var cx=k%w;
+          if(cx>0) st.push(k-1); if(cx<w-1) st.push(k+1); if(k>=w) st.push(k-w); if(k<w*(h-1)) st.push(k+w); }
+        var sum=0,n=0; for(k=0;k<w*h;k++){ if(bg[k]) continue; i=k*4; sum+=.3*p[i]+.59*p[i+1]+.11*p[i+2]; n++; }
+        var ref=Math.max(1,sum/Math.max(1,n)), v=parseInt(hex.slice(1),16), T=[v>>16,(v>>8)&255,v&255];
+        for(k=0;k<w*h;k++){ if(bg[k]) continue; i=k*4;
+          var f=Math.min(2.4,Math.pow(Math.max(1,.3*p[i]+.59*p[i+1]+.11*p[i+2])/ref,.8));
+          p[i]=Math.min(255,T[0]*f); p[i+1]=Math.min(255,T[1]*f); p[i+2]=Math.min(255,T[2]*f); }
+        x.putImageData(d,0,0); TINT[key]=c.toDataURL('image/jpeg',.88); cb(TINT[key]);
+      }catch(e){ delete TINT[key]; }
+    }; im.src=base;
+  }
+  function tintOptions(){
+    DET.forEach(function(type){
+      var det=$('#det-'+type); if(!det) return;
+      var hex=PRESET_HEX[presetId(det)]||'';
+      $$('img.sc-opt-photo',det).forEach(function(img){
+        var base=img.dataset.scBase||img.getAttribute('src')||''; if(!/presets\/opt\//.test(base)) return;
+        img.dataset.scBase=base;
+        if(img.dataset.scHex===hex) return; img.dataset.scHex=hex;
+        if(!hex){ img.src=base; return; }
+        tintSrc(base,hex,function(url){ if(img.dataset.scHex===hex) img.src=url; });
+      });
+    });
+  }
   function knockoutAll(){
+    tintOptions();
     $$('.preset-card img,.sc-rc-img:not(.is-diagram),.sc-hero-frame img[data-img]:not([src*="shirt"])').forEach(knockout);
   }
   var queued = false;
@@ -572,4 +612,32 @@
     });
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',apply); else apply();
+})();
+/* Phone field on iPad: iPadOS has no number-pad keyboard (type="tel" still opens the full keyboard),
+   so tablets get the page's own numpad under the field. Phones keep their native numpad. */
+(function(){
+  var inp=document.getElementById('f_phone'); if(!inp) return;
+  function isTablet(){ return matchMedia('(pointer:coarse)').matches && Math.min(screen.width,screen.height)>=600; }
+  if(!isTablet()) return;
+  inp.setAttribute('inputmode','none');            // keep the system keyboard closed
+  var pad=document.createElement('div'); pad.className='sc-numpad'; pad.hidden=true; pad.setAttribute('role','group'); pad.setAttribute('aria-label','แป้นตัวเลข');
+  pad.innerHTML=['1','2','3','4','5','6','7','8','9','del','0','ok'].map(function(k){
+    var lbl=k==='del'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-5 6M12 9l5 6"/></svg>':k==='ok'?'เสร็จ':k;
+    return '<button type="button" data-k="'+k+'"'+(k==='del'?' aria-label="ลบ"':'')+(k==='ok'?' class="ok"':'')+'>'+lbl+'</button>';
+  }).join('');
+  document.body.appendChild(pad);
+  function place(){ var r=inp.getBoundingClientRect(); pad.style.left=Math.max(8,Math.min(r.left,innerWidth-pad.offsetWidth-8))+'px'; pad.style.top=(r.bottom+8)+'px'; }
+  function open(){ pad.hidden=false; place(); }
+  function close(){ if(pad.hidden) return; pad.hidden=true; inp.blur(); inp.dispatchEvent(new Event('blur')); }
+  function set(v){ inp.value=v; inp.dispatchEvent(new Event('input',{bubbles:true})); }
+  inp.addEventListener('focus',open); inp.addEventListener('click',open);
+  pad.addEventListener('pointerdown',function(e){ e.preventDefault(); });   // keep focus in the field
+  pad.addEventListener('click',function(e){
+    var b=e.target.closest('[data-k]'); if(!b) return; var k=b.dataset.k, d=inp.value.replace(/\D/g,'');
+    if(k==='ok'){ close(); return; }
+    if(k==='del'){ set(d.slice(0,-1)); return; }
+    if(d.length<10){ set(d+k); if(d.length+1===10) setTimeout(close,250); }
+  });
+  document.addEventListener('pointerdown',function(e){ if(!pad.hidden&&e.target!==inp&&!pad.contains(e.target)) close(); });
+  addEventListener('resize',function(){ if(!pad.hidden) place(); }); addEventListener('scroll',function(){ if(!pad.hidden) place(); },true);
 })();
