@@ -1129,3 +1129,8 @@ img.sc-opt-photo{object-fit:contain!important;filter:none!important;opacity:1!im
 .sc-numpad button svg{width:26px;height:26px}
 .sc-numpad button[data-k="del"]{background:rgba(17,17,17,.06)}
 .sc-numpad button.ok{background:var(--ink);color:#fff;font:600 16px var(--font-th)}
+
+/* -- Big picture shows the picked option (in the garment's colour) -- */
+.sc-hero-opt{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:2;animation:sc-in .25s var(--ease-out)}
+.sc-hero-frame.sc-opt-on .sc-hero-opt{display:block}
+.sc-hero-frame.sc-opt-on>:not(.sc-hero-opt){visibility:hidden}

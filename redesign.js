@@ -418,8 +418,8 @@
   var PRESET_HEX={sb_suit:'#212123',grey_sb_women:'#b2aeaa',beige_db_women:'#cda995',pink_db_women:'#f8bddb',
                   sb_vest_notch:'#69625c',db_vest_peak:'#8a8a8a'};   // db_suit is navy already: original photos
   var TINT={};
-  function tintSrc(base,hex,cb){
-    var key=base+hex; if(TINT[key]){ if(TINT[key]!=='busy') cb(TINT[key]); return; }
+  function tintSrc(base,hex,cb,clear){
+    var key=base+hex+(clear?'|clear':''); if(TINT[key]){ if(TINT[key]!=='busy') cb(TINT[key]); return; }
     TINT[key]='busy';
     var im=new Image(); im.onload=function(){
       try{
@@ -430,18 +430,55 @@
         while(st.length){ k=st.pop(); if(bg[k]||!pale(k)) continue; bg[k]=1; var cx=k%w;
           if(cx>0) st.push(k-1); if(cx<w-1) st.push(k+1); if(k>=w) st.push(k-w); if(k<w*(h-1)) st.push(k+w); }
         var sum=0,n=0; for(k=0;k<w*h;k++){ if(bg[k]) continue; i=k*4; sum+=.3*p[i]+.59*p[i+1]+.11*p[i+2]; n++; }
-        var ref=Math.max(1,sum/Math.max(1,n)), v=parseInt(hex.slice(1),16), T=[v>>16,(v>>8)&255,v&255];
-        for(k=0;k<w*h;k++){ if(bg[k]) continue; i=k*4;
+        var ref=Math.max(1,sum/Math.max(1,n)), v=parseInt((hex||'#000000').slice(1),16), T=[v>>16,(v>>8)&255,v&255];
+        for(k=0;k<w*h;k++){ i=k*4;
+          if(bg[k]){   // backdrop: kept white, or for the big picture a see-through veil as dark as the photo's shade
+            if(clear){ var a=255-(.3*p[i]+.59*p[i+1]+.11*p[i+2]); p[i]=p[i+1]=p[i+2]=0; p[i+3]=a<3?0:a; }
+            continue; }
+          if(!hex) continue;
           var f=Math.min(2.4,Math.pow(Math.max(1,.3*p[i]+.59*p[i+1]+.11*p[i+2])/ref,.8));
           p[i]=Math.min(255,T[0]*f); p[i+1]=Math.min(255,T[1]*f); p[i+2]=Math.min(255,T[2]*f); }
-        x.putImageData(d,0,0); TINT[key]=c.toDataURL('image/jpeg',.88); cb(TINT[key]);
+        x.putImageData(d,0,0); TINT[key]=clear?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.88); cb(TINT[key]);
       }catch(e){ delete TINT[key]; }
     }; im.src=base;
+  }
+  /* With no preset picked, the big picture shows the viewer's default garment, so options take its colour */
+  var DEFAULT_PRESET={suit:'db_suit',vest:'sb_vest_notch'};
+  function garmentHex(type,det){ return PRESET_HEX[presetId(det)||DEFAULT_PRESET[type]]||''; }
+
+  /* ── The big picture follows the option the person picks ──
+     Once someone taps an option photo in a section (collar, buttons, vent…), the big picture shows that option,
+     in the garment's colour, until they pick a preset again. Presets fill every section themselves,
+     so options set by a preset do not replace the preset's real photo. */
+  var picked={};   // type -> {panelId:true}
+  document.addEventListener('click',function(e){
+    var item=e.target.closest&&e.target.closest('[data-v]'); if(!item||!item.querySelector('img.sc-opt-photo')) return;
+    var det=item.closest('[id^="det-"]'), panel=item.closest('.suit-panel'); if(!det||!panel) return;
+    var t=det.id.slice(4); (picked[t]=picked[t]||{})[panel.id]=true; queue();
+  },true);
+  document.addEventListener('click',function(e){
+    var card=e.target.closest&&e.target.closest('.preset-card'); if(!card) return;
+    var det=card.closest('[id^="det-"]'); if(det){ picked[det.id.slice(4)]={}; queue(); }
+  },true);
+  function heroFollow(){
+    DET.forEach(function(type){
+      var det=$('#det-'+type); if(!det) return;
+      var frame=$('.sc-hero-frame',det); if(!frame) return;
+      var panel=$('.suit-panel.active',det);
+      var sel=panel&&(picked[type]||{})[panel.id]&&$('.sel img.sc-opt-photo, img.sc-opt-photo.sel',panel);
+      var ov=$('.sc-hero-opt',frame);
+      if(!sel){ frame.classList.remove('sc-opt-on'); return; }
+      if(!ov){ ov=el('img','sc-hero-opt'); ov.alt=''; frame.appendChild(ov); }
+      var base=sel.dataset.scBase||sel.getAttribute('src'), hex=garmentHex(type,det), want=base+'|'+hex;
+      frame.classList.add('sc-opt-on');
+      if(ov.dataset.want===want) return; ov.dataset.want=want;
+      tintSrc(base,hex,function(url){ if(ov.dataset.want===want) ov.src=url; },true);
+    });
   }
   function tintOptions(){
     DET.forEach(function(type){
       var det=$('#det-'+type); if(!det) return;
-      var hex=PRESET_HEX[presetId(det)]||'';
+      var hex=garmentHex(type,det);
       $$('img.sc-opt-photo',det).forEach(function(img){
         var base=img.dataset.scBase||img.getAttribute('src')||''; if(!/presets\/opt\//.test(base)) return;
         img.dataset.scBase=base;
@@ -452,7 +489,7 @@
     });
   }
   function knockoutAll(){
-    tintOptions();
+    tintOptions(); heroFollow();
     $$('.preset-card img,.sc-rc-img:not(.is-diagram),.sc-hero-frame img[data-img]:not([src*="shirt"])').forEach(knockout);
   }
   var queued = false;
